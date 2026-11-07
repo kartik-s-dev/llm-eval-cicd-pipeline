@@ -240,7 +240,7 @@
         <div class="chart-card">
             <h3>Performance Trends (Historical Accuracy)</h3>
             <div style="position: relative; height:300px; width:100%;">
-                <canvas id="historicalTrendsChart"></canvas>
+                <canvas id="historicalTrendsChart"></canvas><p id="chart-empty" style="display:none;color:#94a3b8;">No evaluation runs available yet.</p>
             </div>
         </div>
         <div class="timeline-card"><h3>Evaluation History</h3><div class="timeline-container" id="timeline-container"><p style="color:#94a3b8;">No evaluation runs available.</p></div></div>
@@ -526,7 +526,7 @@ function initializeHistoricalAnalytics() {
     if (trend.length === 0) {
         const chartCard = chartCanvas ? chartCanvas.closest('.chart-card') : null;
         if (chartCard) {
-            chartCard.innerHTML = '<h3>Performance Trends (Historical Accuracy)</h3><p style="color:#94a3b8;">No evaluation runs available yet.</p>';
+            chartCanvas.style.display = 'none'; document.getElementById('chart-empty').style.display = 'block';
         }
         if (timelineContainer) {
             timelineContainer.innerHTML = '<p style="color:#94a3b8;">No evaluation runs available.</p>';
@@ -534,7 +534,7 @@ function initializeHistoricalAnalytics() {
         return;
     }
 
-    const ctx = chartCanvas.getContext('2d');
+    chartCanvas.style.display = 'block'; document.getElementById('chart-empty').style.display = 'none'; const ctx = chartCanvas.getContext('2d');
     historicalChartInstance = new Chart(ctx, {
         type: 'line',
         data: {
