@@ -1,32 +1,52 @@
-import { supabase, supabaseAdmin } from '../config/config.js';
-import { executeInference, calculateEvaluationMetrics, judgeFaithfulness } from '../utils/evalEngine.js';
-
-// Global In-Memory Store setup
-global.evalLogsStore = global.evalLogsStore || [];
+import { requireSupabaseAdmin } from '../config/config.js';
+import {
+  executeInference,
+  calculateEvaluationMetrics,
+  judgeFaithfulness
+} from '../utils/evalEngine.js';
 
 export async function runSuiteOrchestrator(req, res) {
   try {
-    const { prompt, modelConfig, groundTruth, pipeline } = req.body;
+    const { prompt, modelConfig, groundTruth, pipeline, dryRun } = req.body || {};
 
-    if (!prompt) {
-      return res.status(400).json({ success: false, error: 'Prompt is required for evaluation execution.' });
+    if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
+      return res.status(400).json({
+        success: false,
+        error: 'Prompt is required for evaluation execution.'
+      });
     }
 
-        const selectedModel = modelConfig?.model || 'gemini-3.1-flash-lite';
+    const selectedModel = modelConfig?.model || 'gemini-3.1-flash-lite';
     const targetPipeline = pipeline || 'Enterprise-RAG-v2';
+
     console.log(`[ORCHESTRATOR] Initiating test run for model: ${selectedModel}`);
 
-    // 1. Multi-LLM Inference Execution
     const inferenceResult = await executeInference(prompt, modelConfig);
-    if ((inferenceResult.output || '').startsWith('Error generating response')) {
-      console.error('[ORCHESTRATOR] Gemini failed, nothing saved:', inferenceResult.output);
-      return res.status(503).json({ success: false, error: 'Gemini is busy or failed. Try again in a minute. Nothing was saved.' });
+
+    if (inferenceResult.provider === 'Unsupported') {
+      return res.status(400).json({
+        success: false,
+        error: 'Unsupported model. Select a supported model.'
+      });
     }
 
-    // 2. Metrics Calculation (G-Eval, Hallucination, Faithfulness, Security)
-        const judged = await judgeFaithfulness(prompt, inferenceResult.output, groundTruth);
-    const metrics = calculateEvaluationMetrics(prompt, inferenceResult.output, groundTruth, judged);
-    if (req.body.dryRun) {
+    if ((inferenceResult.output || '').startsWith('Error generating response')) {
+      console.error('[ORCHESTRATOR] Inference failed; nothing saved.');
+      return res.status(503).json({
+        success: false,
+        error: 'The model provider failed. Try again later. Nothing was saved.'
+      });
+    }
+
+    const judged = await judgeFaithfulness(prompt, inferenceResult.output, groundTruth);
+    const metrics = calculateEvaluationMetrics(
+      prompt,
+      inferenceResult.output,
+      groundTruth,
+      judged
+    );
+
+    if (dryRun === true) {
       return res.status(200).json({
         success: true,
         dryRun: true,
@@ -39,7 +59,7 @@ export async function runSuiteOrchestrator(req, res) {
         verdict: metrics.verdict
       });
     }
-    // 3. Construct Payload
+
     const logPayload = {
       created_at: new Date().toISOString(),
       prompt_text: prompt,
@@ -57,20 +77,43 @@ export async function runSuiteOrchestrator(req, res) {
       message: `Evaluation run completed for ${selectedModel}. Verdict: ${metrics.verdict}`
     };
 
-    // ALWAYS push to In-Memory Store (Guarantees dynamic counter update)
-    global.evalLogsStore.push(logPayload);
+    let database;
 
-    // 4. Also try logging to Supabase DB
-    const { data: logEntry, error: dbError } = await (supabaseAdmin || supabase)
-      .from('evaluation_logs')
-      .insert([logPayload])
-      .select();
+    try {
+      database = requireSupabaseAdmin();
+    } catch (configError) {
+      console.error('[ORCHESTRATOR] Database client unavailable:', configError.message);
+      return res.status(502).json({
+        success: false,
+        error: 'Evaluation could not be saved because database access is unavailable.'
+      });
+    }
+
+    let dbError;
+
+    try {
+      const result = await database
+        .from('evaluation_logs')
+        .insert([logPayload]);
+
+      dbError = result?.error || null;
+    } catch (insertError) {
+      console.error('[ORCHESTRATOR] Database insert threw an exception:', insertError.message);
+      return res.status(502).json({
+        success: false,
+        error: 'Evaluation could not be saved. Please try again later.'
+      });
+    }
 
     if (dbError) {
-      console.warn("[ORCHESTRATOR WARN] DB Log Insert Failed (Using In-Memory Store):", dbError.message);
-    } else {
-      console.log("[ORCHESTRATOR SUCCESS] Evaluation Logged to Supabase DB:", logEntry);
+      console.error('[ORCHESTRATOR] Database insert failed:', dbError.message);
+      return res.status(502).json({
+        success: false,
+        error: 'Evaluation could not be saved. Please try again later.'
+      });
     }
+
+    console.log('[ORCHESTRATOR] Evaluation successfully saved to database.');
 
     return res.status(200).json({
       success: true,
@@ -85,11 +128,13 @@ export async function runSuiteOrchestrator(req, res) {
       answerRelevanceScore: metrics.answerRelevanceScore,
       securityScore: metrics.securityScore,
       verdict: metrics.verdict,
-      timestamp: new Date().toISOString()
+      timestamp: logPayload.created_at
     });
-
   } catch (err) {
-    console.error("[ORCHESTRATOR ERROR]", err);
-    return res.status(500).json({ success: false, error: err.message });
+    console.error('[ORCHESTRATOR ERROR]', err);
+    return res.status(500).json({
+      success: false,
+      error: 'Evaluation failed due to an internal server error.'
+    });
   }
 }

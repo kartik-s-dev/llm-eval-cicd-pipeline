@@ -168,9 +168,9 @@
 
     <!-- Core Dynamic Cards -->
     <div class="stats-grid">
-        <div class="stat-card"><h3>Total Evaluations</h3> <p id="metric-total">0</p></div>
-        <div class="stat-card" style="border-left-color: #34d399;"><h3>Average Accuracy</h3> <p id="metric-accuracy">0.0%</p></div>
-        <div class="stat-card" style="border-left-color: #a78bfa;"><h3>Active Pipelines</h3> <p id="metric-pipelines">0</p></div>
+        <div class="stat-card"><h3>Total Evaluations (All Records)</h3> <p id="metric-total">0</p></div>
+        <div class="stat-card" style="border-left-color: #34d399;"><h3>Average Accuracy (Latest 200)</h3> <p id="metric-accuracy">0.0%</p></div>
+        <div class="stat-card" style="border-left-color: #a78bfa;"><h3>Active Pipelines (Latest 200)</h3> <p id="metric-pipelines">0</p></div>
     </div>
 
     <!-- PROJECT INFO AND RUN RESULTS -->
@@ -288,12 +288,32 @@
 </div>
 
 <script>
-if (!localStorage.getItem('supabase_auth_token')) {
+const activeToken = localStorage.getItem('supabase_auth_token') ||
+    sessionStorage.getItem('supabase_auth_token');
+
+if (!activeToken) {
     window.location.href = '../authentication/Login.html';
 }
 
 const PASS_MARK = 90;
 const BACKEND_URL = 'https://llm-eval-backend-v2.onrender.com';
+
+function getAuthHeaders(includeJson = false) {
+    const headers = {};
+    if (includeJson) headers['Content-Type'] = 'application/json';
+    headers['Authorization'] = `Bearer ${activeToken}`;
+    return headers;
+}
+
+function handleUnauthorized(response) {
+    if (response.status !== 401) return false;
+    localStorage.removeItem('supabase_auth_token');
+    localStorage.removeItem('user_info');
+    sessionStorage.removeItem('supabase_auth_token');
+    sessionStorage.removeItem('user_info');
+    window.location.href = '../authentication/Login.html';
+    return true;
+}
 
 function esc(value) {
     return String(value === undefined || value === null ? '' : value)
@@ -303,7 +323,8 @@ function esc(value) {
         .replace(/"/g, '&quot;');
 }
 
-const savedUserInfo = localStorage.getItem('user_info');
+const activeStorage = localStorage.getItem('supabase_auth_token') ? localStorage : sessionStorage;
+const savedUserInfo = activeStorage.getItem('user_info');
 const userInfo = savedUserInfo ? JSON.parse(savedUserInfo) : {
     username: 'Unknown User',
     email: 'N/A',
@@ -324,8 +345,10 @@ let backendReachable = null;
 let historicalChartInstance = null;
 
 document.getElementById('logout-button').addEventListener('click', () => {
-    localStorage.clear();
-    sessionStorage.clear();
+    localStorage.removeItem('supabase_auth_token');
+    sessionStorage.removeItem('supabase_auth_token');
+    localStorage.removeItem('user_info');
+    sessionStorage.removeItem('user_info');
     window.location.href = '../authentication/Login.html';
 });
 document.getElementById('run-eval-btn').addEventListener('click', runNewEvaluation);
@@ -361,7 +384,10 @@ async function loadDashboard() {
 
 async function fetchPipelineMetrics() {
     try {
-        const response = await fetch(`${BACKEND_URL}/api/dashboard/metrics`);
+        const response = await fetch(`${BACKEND_URL}/api/dashboard/metrics`, {
+            headers: getAuthHeaders()
+        });
+        if (handleUnauthorized(response)) return;
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
 
@@ -370,15 +396,18 @@ async function fetchPipelineMetrics() {
         document.getElementById('metric-pipelines').innerText = data.active_pipelines ?? 0;
     } catch (err) {
         console.error('[DASHBOARD] Live metrics fetch failed:', err.message);
-        document.getElementById('metric-total').innerText = '0';
-        document.getElementById('metric-accuracy').innerText = '0.0%';
-        document.getElementById('metric-pipelines').innerText = '0';
+        document.getElementById('metric-total').innerText = 'Unavailable';
+        document.getElementById('metric-accuracy').innerText = 'Unavailable';
+        document.getElementById('metric-pipelines').innerText = 'Unavailable';
     }
 }
 
 async function fetchEvaluationDetails() {
     try {
-        const response = await fetch(`${BACKEND_URL}/api/dashboard/evaluation-details`);
+        const response = await fetch(`${BACKEND_URL}/api/dashboard/evaluation-details`, {
+            headers: getAuthHeaders()
+        });
+        if (handleUnauthorized(response)) return;
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         evaluationDetailsCache = await response.json();
         backendReachable = true;
@@ -668,9 +697,13 @@ async function runNewEvaluation() {
     try {
         const res = await fetch(`${BACKEND_URL}/api/eval/run`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getAuthHeaders(true),
             body: JSON.stringify({ prompt: prompt, groundTruth: truth })
         });
+        if (handleUnauthorized(res)) {
+            btn.disabled = false;
+            return;
+        }
         const data = await res.json();
         if (!data.success) {
             status.textContent = 'Failed: ' + (data.error || 'Unknown error');
