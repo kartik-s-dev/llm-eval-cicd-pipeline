@@ -2,7 +2,7 @@ name: Automated LLM Evaluation CI/CD Pipeline
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, fix/hardening ]
   pull_request:
     branches: [ main ]
 
