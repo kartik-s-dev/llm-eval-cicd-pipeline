@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -116,7 +116,7 @@
         </div>
         <div class="form-group">
             <label>Password</label>
-            <input type="password" id="password" required placeholder="••••••••">
+            <input type="password" id="password" required placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢">
         </div>
         
         <div class="flex-row">
@@ -135,7 +135,7 @@
 </div>
 
 <script>
-  if (localStorage.getItem('supabase_auth_token')) {
+  if (localStorage.getItem('supabase_auth_token') || sessionStorage.getItem('supabase_auth_token')) {
     window.location.href = '../dashboard/Dashboard.html';
   }
 
@@ -179,18 +179,26 @@
             throw new Error(data.error || 'Invalid email or password.');
           }
 
-          // NOTE: Backend does not yet issue a real session/JWT token (see authController.js).
-          // This is a temporary client-side session marker for a CONFIRMED successful login only.
-          // TODO (tracked separately): replace with a real signed session token from the backend.
-          const activeToken = `session_${data.user.id}_${Date.now()}`;
+          // Store the real Supabase access token returned by the backend.
+          const activeToken = data.session?.access_token;
+          if (!activeToken) {
+            throw new Error('No access token was returned. Check Supabase authentication settings.');
+          }
+
           const userEmail = data.user.email;
+          const rememberMe = document.getElementById('remember-me').checked;
+          const storage = rememberMe ? localStorage : sessionStorage;
+          const otherStorage = rememberMe ? sessionStorage : localStorage;
+
+          otherStorage.removeItem('supabase_auth_token');
+          otherStorage.removeItem('user_info');
 
           successMessage.innerText = "Login Successful! Redirecting to panel...";
-          localStorage.setItem('supabase_auth_token', activeToken);
-          localStorage.setItem('user_info', JSON.stringify({
+          storage.setItem('supabase_auth_token', activeToken);
+          storage.setItem('user_info', JSON.stringify({
             username: userEmail.split('@')[0],
             email: userEmail,
-            sessionStatus: 'Active',
+            sessionStatus: 'Authenticated',
             lastLogin: new Date().toISOString()
           }));
 

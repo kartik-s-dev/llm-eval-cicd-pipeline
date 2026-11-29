@@ -1,4 +1,4 @@
-name: Keep backend and database awake
+name: Keep backend awake (health check only)
 
 on:
   schedule:
@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Ping backend (this also reads the database)
+      - name: Ping public backend health endpoint (does not verify database)
         env:
           EVAL_GATEWAY_URL: ${{ secrets.EVAL_GATEWAY_URL }}
         run: |
-          curl --fail --silent --show-error --max-time 120 --retry 3 --retry-delay 20 "$EVAL_GATEWAY_URL/api/dashboard/metrics"
+          curl --fail --silent --show-error --max-time 120 --retry 3 --retry-delay 20 "$EVAL_GATEWAY_URL/api/v1/system/status"

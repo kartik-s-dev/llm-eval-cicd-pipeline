@@ -80,7 +80,10 @@
         </div>
         <div class="form-group">
             <label for="password">Password</label>
-            <input type="password" id="password" placeholder="Min 6 characters" required>
+            <input type="password" id="password" placeholder="At least 8 characters" minlength="8" autocomplete="new-password" required>
+            <small id="password-requirements" style="display:block; margin-top:6px; line-height:1.6;">
+              Must include uppercase, lowercase, a number and a special character.
+            </small>
         </div>
         <div class="form-group">
             <label for="confirm-password">Confirm Password</label>
@@ -96,7 +99,7 @@
 
 <script>
   // Redirect instantly if user session already exists
-  const token = localStorage.getItem('supabase_auth_token');
+  const token = localStorage.getItem('supabase_auth_token') || sessionStorage.getItem('supabase_auth_token');
   if (token) {
     window.location.href = '../dashboard/Dashboard.html';
   }
@@ -113,6 +116,23 @@
     
     notifBox.style.display = 'none';
     notifBox.innerText = '';
+
+    // Client-side password validation matching backend authValidation.js
+    const passwordRules = [
+      { test: password.length >= 8, message: 'Password must be at least 8 characters long.' },
+      { test: /[A-Z]/.test(password), message: 'Password must contain an uppercase letter.' },
+      { test: /[a-z]/.test(password), message: 'Password must contain a lowercase letter.' },
+      { test: /[0-9]/.test(password), message: 'Password must contain a number.' },
+      { test: /[!@#$%^&*(),.?":{}|<>]/.test(password), message: 'Password must contain a special character.' }
+    ];
+
+    const failedRule = passwordRules.find(rule => !rule.test);
+    if (failedRule) {
+      notifBox.className = "notification error";
+      notifBox.style.display = 'block';
+      notifBox.innerText = failedRule.message;
+      return;
+    }
 
     // Fast-track client-side confirmation check
     if (password !== confirmPassword) {

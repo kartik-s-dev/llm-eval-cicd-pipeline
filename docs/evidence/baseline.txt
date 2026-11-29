@@ -1,0 +1,114 @@
+PHASE 0 - BASELINE
+Date: 2026-11-26 08:43:32
+Branch: fix/hardening
+
+npm ci:
+Exit code: 0
+See installation output in previous baseline evidence file.
+
+JEST:
+Exit code: 0
+
+> llm-eval-cicd-pipeline@1.0.0 test
+> node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand
+
+(node:21044) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS tests/authMiddleware.test.js
+PASS tests/auth.test.js
+PASS tests/eval.test.js
+PASS tests/inference.test.js
+  â— Console
+
+    console.log
+      [EVAL ENGINE] Executing inference for model: unsupported-model
+
+      at log (backend-core/utils/evalEngine.js:11:11)
+
+    console.log
+      [EVAL ENGINE] Executing inference for model: gemini-3.1-flash-lite
+
+      at log (backend-core/utils/evalEngine.js:11:11)
+
+    console.log
+      [EVAL ENGINE] Executing inference for model: gemini-3.1-flash-lite
+
+      at log (backend-core/utils/evalEngine.js:11:11)
+
+    console.log
+      [EVAL ENGINE] Executing inference for model: gemini-3.1-flash-lite
+
+      at log (backend-core/utils/evalEngine.js:11:11)
+
+    console.error
+      [GEMINI API ERROR] Test server error
+
+    [0m [90m 45 |[39m         data[33m?[39m[33m.[39merror[33m?[39m[33m.[39mmessage [33m||[39m [32m`Gemini API returned HTTP ${response.status}`[39m[33m;[39m
+     [90m 46 |[39m
+    [31m[1m>[22m[39m[90m 47 |[39m       console[33m.[39merror([32m'[GEMINI API ERROR]'[39m[33m,[39m message)[33m;[39m
+     [90m    |[39m               [31m[1m^[22m[39m
+     [90m 48 |[39m
+     [90m 49 |[39m       [36mreturn[39m {
+     [90m 50 |[39m         output[33m:[39m [32m`Error generating response via Gemini: ${message}`[39m[33m,[39m[0m
+
+      at error (backend-core/utils/evalEngine.js:47:15)
+      at Object.<anonymous> (tests/inference.test.js:80:20)
+
+    console.log
+      [EVAL ENGINE] Executing inference for model: gemini-3.1-flash-lite
+
+      at log (backend-core/utils/evalEngine.js:11:11)
+
+    console.error
+      [JUDGE ERROR] Gemini API returned HTTP 500
+
+    [0m [90m 216 |[39m
+     [90m 217 |[39m     [36mif[39m ([33m![39mresponse[33m.[39mok) {
+    [31m[1m>[22m[39m[90m 218 |[39m       console[33m.[39merror([32m'[JUDGE ERROR] Gemini API returned HTTP'[39m[33m,[39m response[33m.[39mstatus)[33m;[39m
+     [90m     |[39m               [31m[1m^[22m[39m
+     [90m 219 |[39m       [36mreturn[39m [36mnull[39m[33m;[39m
+     [90m 220 |[39m     }
+     [90m 221 |[39m[0m
+
+      at error (backend-core/utils/evalEngine.js:218:15)
+      at Object.<anonymous> (tests/inference.test.js:171:20)
+
+    console.error
+      [JUDGE ERROR] Network unavailable
+
+    [0m [90m 244 |[39m
+     [90m 245 |[39m   } [36mcatch[39m (err) {
+    [31m[1m>[22m[39m[90m 246 |[39m     console[33m.[39merror([32m'[JUDGE ERROR]'[39m[33m,[39m err[33m.[39mmessage)[33m;[39m
+     [90m     |[39m             [31m[1m^[22m[39m
+     [90m 247 |[39m     [36mreturn[39m [36mnull[39m[33m;[39m
+     [90m 248 |[39m   }
+     [90m 249 |[39m }[0m
+
+      at error (backend-core/utils/evalEngine.js:246:13)
+      at Object.<anonymous> (tests/inference.test.js:185:20)
+
+
+Test Suites: 4 passed, 4 total
+Tests:       22 passed, 22 total
+Snapshots:   0 total
+Time:        1.536 s, estimated 2 s
+Ran all test suites.
+
+NPM AUDIT:
+Exit code: 1
+# npm audit report
+
+qs  2.2.5 - 6.16.0
+Severity: moderate
+qs: Denial of Service via Attacker Controlled isBuffer - https://github.com/advisories/GHSA-4mjr-xmp4-gh2g
+qs : qs.stringify with arrayFormat 'comma' throws an uncaught TypeError on array elements carrying a non-callable own toString (DoS) - https://github.com/advisories/GHSA-6pq8-jhm2-2vcw
+fix available via `npm audit fix`
+node_modules/qs
+  express  4.10.0 - 4.22.2 || 5.0.0-alpha.1 - 5.0.1
+  Depends on vulnerable versions of qs
+  node_modules/express
+
+2 moderate severity vulnerabilities
+
+To address all issues, run:
+  npm audit fix

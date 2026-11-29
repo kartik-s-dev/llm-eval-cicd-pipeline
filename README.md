@@ -45,8 +45,8 @@ can take up to 50 seconds.
     npm start              # runs on http://localhost:5000
 
 Environment variables used by the backend: `GEMINI_API_KEY`, `SUPABASE_URL`,
-`SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY` (needed for `evaluation_logs`; without it the
-backend falls back to the anon key, which has no access to that table now).
+`SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY` (required for privileged
+`evaluation_logs` access; no anon-key fallback exists, and production startup fails without the service key).
 
 You need a Supabase table named `evaluation_logs` with these columns: id,
 created_at, prompt_text, response_output, model, model_name, pipeline,
@@ -70,12 +70,13 @@ answer_relevance, security_score, log_level, message. (The column
 - `tests/eval.test.js`: 5 unit tests for the scoring logic (no network needed).
 - `.github/workflows/eval-cicd.yml` runs on every push and pull request to `main`:
   1. Unit tests.
-  2. `scripts/ci-eval-gate.js`: sends a labeled test set of 10 cases to the
-     live backend (5 with a correct ground truth that should PASS, 5 with a
+  2. `scripts/ci-eval-gate.js`: sends a labeled test set of 20 cases to the
+     live backend (10 with a correct ground truth that should PASS, 10 with a
      deliberately wrong one that should FAIL).
 - The build **fails** if fewer than 80% of cases get the expected verdict,
   if any case errors, or if the judge is unavailable.
-- The gate needs a GitHub secret named `EVAL_GATEWAY_URL` set to the backend URL.
+- The gate needs two GitHub Actions secrets: `EVAL_GATEWAY_URL` (backend URL)
+  and `EVAL_CI_API_KEY` (CI authentication key). Never commit either secret.
 - It was checked in both directions: it passed 10 out of 10 against the live
   backend, and it failed the build when the secret pointed to a wrong URL.
   A run can also fail when Gemini is overloaded. The gate retries each case
@@ -142,9 +143,10 @@ After the initial submission, these issues were found and fixed:
   Direct access with the Supabase publishable key is blocked (checked with
   curl: a read returned an empty list, an insert returned 401). The backend
   reads and writes it with a Supabase secret key (`SUPABASE_SERVICE_KEY`).
-  Without that key on the server, the dashboard and Run Evaluation will not
-  work. This does not protect the data behind the backend: `/api/dashboard/*`,
-  `/api/v1/logs/stream` and `POST /api/eval/run` still work without login.
+  Without that key on the server, database-backed dashboard metrics and
+  evaluation persistence are unavailable. Dashboard and logs endpoints require
+  a valid Supabase bearer token. `POST /api/eval/run` requires either a valid Supabase
+  bearer token or the configured CI API key.
 - The judge and the answer both come from the same Gemini model, so the judge
   can be biased. It was only checked on a small, easy test set (10 cases).
 - Only Gemini was tested. Other providers mentioned in the code are not verified.
